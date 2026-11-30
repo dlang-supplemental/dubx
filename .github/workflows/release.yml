@@ -104,6 +104,15 @@ jobs:
             dub build --build=release --compiler=ldc2
           fi
 
+      - name: Build Windows osh-shim dispatcher (SH-3)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/dev-centr/ibex-install-builder.git /tmp/ibex
+          (cd /tmp/ibex && dub build -c osh-shim --build=release --compiler=ldc2)
+          cp /tmp/ibex/osh-shim.exe osh-shim.exe
+
       - name: Stage package
         id: pkg
         shell: bash
@@ -118,6 +127,8 @@ jobs:
 
           if [ -f "${APP}.exe" ]; then
             cp "${APP}.exe" "$STAGE/"
+            cp osh-shim.exe "$STAGE/"
+            cp packaging/register-osh-shim.ps1 "$STAGE/"
           else
             cp "$APP" "$STAGE/"
           fi

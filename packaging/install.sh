@@ -22,12 +22,21 @@ if [[ -z "$src" ]]; then
   exit 1
 fi
 
-mkdir -p "$PREFIX" "$BIN_DIR"
+mkdir -p "$PREFIX" "$BIN_DIR" "$BIN_DIR/.osh-shims"
 install -m 755 "$src" "$PREFIX/$APP"
 if [[ -f "$(dirname "$src")/LICENSE" ]]; then
   cp "$(dirname "$src")/LICENSE" "$PREFIX/LICENSE"
 fi
 ln -sfn "$PREFIX/$APP" "$BIN_DIR/$APP"
+cat >"$BIN_DIR/.osh-shims/$APP.shim.kdl" <<EOF
+shim version=1 {
+    command "$APP"
+    target "$PREFIX/$APP"
+    owner "$APP"
+    package "dlang-supplemental.$APP"
+    working-dir "inherit"
+}
+EOF
 
 cat >"$PREFIX/uninstall.sh" <<EOF
 #!/usr/bin/env bash
@@ -35,9 +44,9 @@ set -euo pipefail
 PREFIX="$PREFIX"
 BIN_DIR="$BIN_DIR"
 APP="$APP"
-rm -f "\$BIN_DIR/\$APP"
+rm -f "\$BIN_DIR/\$APP" "\$BIN_DIR/.osh-shims/\$APP.shim.kdl"
 rm -rf "\$PREFIX"
-echo "Removed \$PREFIX and symlink \$BIN_DIR/\$APP"
+echo "Removed \$PREFIX and SH-4 shim \$BIN_DIR/\$APP"
 echo "Open a new shell if the command is still hashed."
 EOF
 chmod +x "$PREFIX/uninstall.sh"

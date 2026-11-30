@@ -22,12 +22,8 @@ def main [
       $args = ($args | append "-SkipPath")
     }
     ^powershell ...$args
-    let dir = (
-      if ($prefix | is-empty) {
-        ($env.LOCALAPPDATA | path join "Programs" "dlang-supplemental" "dubx")
-      } else { $prefix }
-    )
-    print-nu-path-hint $dir
+    let bin = ($nu.home-path | path join ".local" "bin")
+    print-nu-path-hint $bin
   } else {
     mut env_vars = {}
     if not ($prefix | is-empty) { $env_vars = ($env_vars | insert PREFIX $prefix) }
