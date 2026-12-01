@@ -137,17 +137,17 @@ $uninstallBody = @(
 Remove-LegacyPathEntry -Dir $Prefix -TargetScope $shimScope
 
 if ((Test-Path -LiteralPath $regDest) -and (Test-Path -LiteralPath $stubDest)) {
-    $regArgs = @(
-        "-Action", "Register",
-        "-Command", "dubx",
-        "-TargetExe", $installed,
-        "-StubExe", $stubDest,
-        "-Owner", "dubx",
-        "-Package", "dlang-supplemental.dubx",
-        "-Scope", $shimScope
-    )
-    if ($SkipPath) { $regArgs += "-SkipPath" }
-    & $regDest @regArgs
+    $regParams = @{
+        Action    = "Register"
+        Command   = "dubx"
+        TargetExe = $installed
+        StubExe   = $stubDest
+        Owner     = "dubx"
+        Package   = "dlang-supplemental.dubx"
+        Scope     = $shimScope
+    }
+    if ($SkipPath) { $regParams.SkipPath = $true }
+    & $regDest @regParams
 } elseif (Get-Command ibex -ErrorAction SilentlyContinue) {
     $ibexArgs = @("shim", "add", "dubx", $installed, "--owner=dubx", "--package=dlang-supplemental.dubx", "--scope=$($shimScope.ToLowerInvariant())")
     if ($SkipPath) { $ibexArgs += "--no-path" }
