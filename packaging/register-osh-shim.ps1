@@ -15,7 +15,7 @@
 #>
 [CmdletBinding()]
 param(
-  [ValidateSet('Register', 'Unregister')]
+  [ValidateSet('Register', 'Unregister', 'RepairPath')]
   [string]$Action = 'Register',
 
   [ValidateSet('User', 'Machine')]
@@ -127,50 +127,104 @@ function Broadcast-EnvironmentChange {
   [void][Win32.OshShimEnv]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
 }
 
+function Repair-UnprioritizedShimPath {
+  param(
+    [string]$BaseDir,
+    [string]$AutoDir,
+    [string]$Scope,
+    [switch]$OnlyIfPresent,
+    [switch]$BestEffort
+  )
+  $isMachine = ($Scope -eq 'Machine')
+  $hive = if ($isMachine) { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
+  $subKey = if ($isMachine) { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+
+  $readKey = $hive.OpenSubKey($subKey, $false)
+  if (-not $readKey) {
+    if ($BestEffort) { return }
+    throw "Cannot open registry key for $Scope PATH."
+  }
+  $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+  $current = ''
+  try {
+    try {
+      $kind = $readKey.GetValueKind('Path')
+      $current = [string]$readKey.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    } catch {
+      $current = ''
+    }
+  } finally {
+    $readKey.Close()
+  }
+
+  $wantBase = Normalize-PathEntry $BaseDir
+  $wantAuto = Normalize-PathEntry $AutoDir
+  $parts = @($current -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+
+  $baseIdx = -1; $autoIdx = -1; $baseCount = 0; $autoCount = 0
+  for ($i = 0; $i -lt $parts.Count; $i++) {
+    $n = Normalize-PathEntry $parts[$i]
+    if ($n -eq $wantBase) { if ($baseIdx -eq -1) { $baseIdx = $i }; $baseCount++ }
+    if ($n -eq $wantAuto) { if ($autoIdx -eq -1) { $autoIdx = $i }; $autoCount++ }
+  }
+
+  if ($OnlyIfPresent -and $baseCount -eq 0 -and $autoCount -eq 0) {
+    return
+  }
+
+  $alreadyTop = ($baseIdx -eq 0) -and ($autoIdx -eq 1) -and ($baseCount -eq 1) -and ($autoCount -eq 1)
+  if ($alreadyTop) {
+    if (-not $OnlyIfPresent) {
+      Write-Host "Already at top of $Scope PATH: $BaseDir ; $AutoDir"
+    }
+    return
+  }
+
+  $wasPresentUnprioritized = ($baseCount -gt 0) -or ($autoCount -gt 0)
+  $entries = Get-PreferredPathEntries $BaseDir $AutoDir $Scope $kind
+  $rest = @($parts | Where-Object {
+    $n = Normalize-PathEntry $_
+    ($n -ne $wantBase) -and ($n -ne $wantAuto)
+  })
+  $ordered = @($entries[0], $entries[1]) + $rest
+  $newValue = $ordered -join ';'
+
+  try {
+    $writeKey = $hive.OpenSubKey($subKey, $true)
+    if (-not $writeKey) { throw "Cannot open $Scope PATH registry key for write." }
+    try {
+      $writeKey.SetValue('Path', $newValue, $kind)
+    } finally {
+      $writeKey.Close()
+    }
+    Broadcast-EnvironmentChange
+    if ($wasPresentUnprioritized) {
+      Write-Host "Detected unprioritized $Scope shim PATH (base idx=$baseIdx count=$baseCount, auto idx=$autoIdx count=$autoCount); corrected to top of $Scope PATH (indices 0 and 1): $($entries[0]);$($entries[1])"
+    } else {
+      Write-Host "Placed at top of $Scope PATH (in-place, no setx): $($entries[0]);$($entries[1])"
+    }
+  } catch {
+    if ($BestEffort) {
+      Write-Warning "Detected unprioritized $Scope shim PATH (base idx=$baseIdx, auto idx=$autoIdx) but could not update without elevation. Run elevated: pathman shim ensure-path --scope=$($Scope.ToLowerInvariant())"
+      return
+    }
+    throw
+  }
+}
+
 function Ensure-ShimDirsOnPath {
   param([string]$BaseDir, [string]$AutoDir, [string]$Scope)
   New-Item -ItemType Directory -Force -Path $BaseDir | Out-Null
   New-Item -ItemType Directory -Force -Path $AutoDir | Out-Null
-  $isMachine = ($Scope -eq 'Machine')
-  $hive = if ($isMachine) { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
-  $subKey = if ($isMachine) { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
-  $key = $hive.OpenSubKey($subKey, $true)
-  if (-not $key) { throw "Cannot open registry key for $Scope PATH." }
-  try {
-    $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
-    $current = ''
-    try {
-      $kind = $key.GetValueKind('Path')
-      $current = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-    } catch {
-      $current = ''
-    }
-    $wantBase = Normalize-PathEntry $BaseDir
-    $wantAuto = Normalize-PathEntry $AutoDir
-    $parts = @($current -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    $alreadyTop = ($parts.Count -ge 2) -and ((Normalize-PathEntry $parts[0]) -eq $wantBase) -and ((Normalize-PathEntry $parts[1]) -eq $wantAuto)
-    if ($alreadyTop) {
-      for ($i = 2; $i -lt $parts.Count; $i++) {
-        $n = Normalize-PathEntry $parts[$i]
-        if ($n -eq $wantBase -or $n -eq $wantAuto) { $alreadyTop = $false; break }
-      }
-    }
-    if ($alreadyTop) {
-      Write-Host "Already at top of $Scope PATH: $BaseDir ; $AutoDir"
-      return
-    }
-    $entries = Get-PreferredPathEntries $BaseDir $AutoDir $Scope $kind
-    $rest = @($parts | Where-Object {
-      $n = Normalize-PathEntry $_
-      ($n -ne $wantBase) -and ($n -ne $wantAuto)
-    })
-    $ordered = @($entries[0], $entries[1]) + $rest
-    $newValue = $ordered -join ';'
-    $key.SetValue('Path', $newValue, $kind)
-    Broadcast-EnvironmentChange
-    Write-Host "Placed at top of $Scope PATH (in-place, no setx): $($entries[0]);$($entries[1])"
-  } finally {
-    $key.Close()
+  Repair-UnprioritizedShimPath -BaseDir $BaseDir -AutoDir $AutoDir -Scope $Scope
+
+  # Also detect and repair unprioritized canonical shim paths in the sibling scope if already present
+  if ($Scope -eq 'User' -and $env:ProgramData) {
+    $machBase = [IO.Path]::GetFullPath((Join-Path $env:ProgramData 'osh\bin'))
+    Repair-UnprioritizedShimPath -BaseDir $machBase -AutoDir (Join-Path $machBase 'auto') -Scope 'Machine' -OnlyIfPresent -BestEffort
+  } elseif ($Scope -eq 'Machine' -and $env:USERPROFILE -and ($env:USERPROFILE -notmatch '(?i)\\systemprofile$')) {
+    $userBase = [IO.Path]::GetFullPath((Join-Path $env:USERPROFILE '.local\bin'))
+    Repair-UnprioritizedShimPath -BaseDir $userBase -AutoDir (Join-Path $userBase 'auto') -Scope 'User' -OnlyIfPresent -BestEffort
   }
 }
 
@@ -186,6 +240,11 @@ function Deploy-Dispatcher([string]$Stub, [string]$Dest) {
 $dir = Get-CanonicalShimDir -Scope $Scope -Override $ShimDir
 $manifestPath = Join-Path $dir ($Command + '.shim.kdl')
 $shimBin = Join-Path $dir ($Command + '.exe')
+
+if ($Action -eq 'RepairPath') {
+  Ensure-ShimDirsOnPath -BaseDir $dir -AutoDir (Join-Path $dir 'auto') -Scope $Scope
+  exit 0
+}
 
 if ($Action -eq 'Unregister') {
   if (-not (Test-Path $manifestPath) -and -not (Test-Path $shimBin)) {
@@ -261,4 +320,3 @@ if (-not $SkipPath -and -not $ShimDir) {
 }
 
 Write-Host "Registered SH-n shim '$Command' -> $absTarget"
-

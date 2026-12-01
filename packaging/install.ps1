@@ -61,6 +61,8 @@ function Find-OshShimStub([string]$Explicit) {
         (Join-Path $here "osh-shim.exe"),
         (Join-Path $repoRoot "osh-shim.exe"),
         (Join-Path $hiveRoot "dev-centr\ibex-install-builder\osh-shim.exe"),
+        (Join-Path $hiveRoot "dev-centr\pathman\osh-shim.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\DevCentr\Pathman\osh-shim.exe"),
         (Join-Path $env:LOCALAPPDATA "Rundock\engine\osh-shim.exe")
     )
     foreach ($c in $candidates) {
@@ -173,10 +175,11 @@ Write-Host "  - dub-publish for registry ops - install from"
 Write-Host "    https://github.com/dlang-supplemental/dub-publish/releases"
 Write-Host "Check: dubx which"
 Write-Host ""
-Write-Host "Refresh PATH in other open shells (canonical shim dir: $shimDir):"
+$autoShimDir = Join-Path $shimDir "auto"
+Write-Host "Refresh PATH in other open shells (canonical shim dirs: $shimDir ; $autoShimDir):"
 Write-Host "  PowerShell:  `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')"
-Write-Host ('  nushell:     $env.PATH = ($env.PATH | prepend ''' + $shimDir + ''')')
-Write-Host ('  bash/zsh:    export PATH="' + $shimDir + ':$PATH"')
+Write-Host ('  nushell:     $env.PATH = ($env.PATH | where { |p| $p != ''' + $shimDir + ''' and $p != ''' + $autoShimDir + ''' } | prepend [''' + $shimDir + ''' ''' + $autoShimDir + '''])')
+Write-Host ('  bash/zsh:    export PATH="' + $shimDir + ':' + $autoShimDir + ':$PATH"')
 Write-Host ""
 Write-Host "Uninstall: powershell -File `"$uninstall`""
 Write-Host ('Or from nushell:  nu -c "powershell -File ''' + $uninstall + '''"')

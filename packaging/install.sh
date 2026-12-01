@@ -56,14 +56,21 @@ echo "Symlink:   $BIN_DIR/$APP"
 "$PREFIX/$APP" version || true
 
 if [[ "$SKIP_PATH" != "1" ]]; then
-  case ":${PATH:}:" in
-    *":$BIN_DIR:$BIN_DIR/auto:"*) echo "PATH already contains: $BIN_DIR:$BIN_DIR/auto" ;;
+  case "${PATH}:" in
+    "$BIN_DIR:$BIN_DIR/auto:"*)
+      echo "PATH already has $BIN_DIR and $BIN_DIR/auto at top priority."
+      ;;
     *)
       echo ""
+      case ":${PATH:}:" in
+        *":$BIN_DIR:"*|*":$BIN_DIR/auto:"*)
+          echo "Detected unprioritized shim directory in PATH (not at positions 0 and 1)."
+          ;;
+      esac
       echo "Place $BIN_DIR and $BIN_DIR/auto at top of PATH for this shell:"
       echo "  bash/zsh:  export PATH=\"$BIN_DIR:$BIN_DIR/auto:\$PATH\""
-      echo "  fish:      fish_add_path --prepend \"$BIN_DIR/auto\" \"$BIN_DIR\""
-      echo "  nushell:   \$env.PATH = (\$env.PATH | prepend ['$BIN_DIR' '$BIN_DIR/auto'])"
+      echo "  fish:      fish_add_path --prepend --move \"$BIN_DIR/auto\" \"$BIN_DIR\""
+      echo "  nushell:   \$env.PATH = (\$env.PATH | where { |p| \$p != '$BIN_DIR' and \$p != '$BIN_DIR/auto' } | prepend ['$BIN_DIR' '$BIN_DIR/auto'])"
       echo "  pwsh:      \$env:Path = '$BIN_DIR;$BIN_DIR/auto;' + \$env:Path"
       ;;
   esac
