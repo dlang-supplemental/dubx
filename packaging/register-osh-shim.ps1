@@ -3,14 +3,15 @@
   Register or unregister a CLI command through the OpenShellOrg canonical shim directory (SH-1..SH-12).
 
 .DESCRIPTION
-  - User scope:    %USERPROFILE%\.local\bin
-  - Machine scope: %ProgramData%\osh\bin
+  - User scope:    %USERPROFILE%\.local\bin and %USERPROFILE%\.local\bin\auto
+  - Machine scope: %ProgramData%\osh\bin and %ProgramData%\osh\bin\auto
   Deploys the immutable osh-shim.exe dispatcher as <command>.exe (hardlink, or copy
   across volumes) and writes a UTF-8 (no BOM) <command>.shim.kdl manifest.
-  Never appends the application's private install directory to PATH; only ensures
-  the single canonical shim directory is present via Registry (preserving REG_EXPAND_SZ, never setx).
+  Never appends the application's private install directory to PATH; places both the
+  canonical shim directory and its auto subfolder at the HIGHEST priority (positions 0 and 1)
+  in Registry PATH (preserving REG_EXPAND_SZ, never setx) so shims never get truncated.
 
-  Spec: openshellorg/docs standard-cli-shims.adoc
+  Spec: openshellorg/docs standard-cli-shims.adoc (SH-1..SH-17)
 #>
 [CmdletBinding()]
 param(
@@ -107,12 +108,12 @@ function Test-PathContainsDir([string]$pathValue, [string]$dir) {
   return $false
 }
 
-function Get-PreferredPathEntry([string]$dir, [string]$scope, [Microsoft.Win32.RegistryValueKind]$kind) {
+function Get-PreferredPathEntries([string]$baseDir, [string]$autoDir, [string]$scope, [Microsoft.Win32.RegistryValueKind]$kind) {
   if ($kind -eq [Microsoft.Win32.RegistryValueKind]::ExpandString) {
-    if ($scope -eq 'Machine') { return '%ProgramData%\osh\bin' }
-    return '%USERPROFILE%\.local\bin'
+    if ($scope -eq 'Machine') { return @('%ProgramData%\osh\bin', '%ProgramData%\osh\bin\auto') }
+    return @('%USERPROFILE%\.local\bin', '%USERPROFILE%\.local\bin\auto')
   }
-  return $dir
+  return @($baseDir, $autoDir)
 }
 
 function Broadcast-EnvironmentChange {
@@ -126,8 +127,10 @@ function Broadcast-EnvironmentChange {
   [void][Win32.OshShimEnv]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
 }
 
-function Ensure-ShimDirOnPath {
-  param([string]$Dir, [string]$Scope)
+function Ensure-ShimDirsOnPath {
+  param([string]$BaseDir, [string]$AutoDir, [string]$Scope)
+  New-Item -ItemType Directory -Force -Path $BaseDir | Out-Null
+  New-Item -ItemType Directory -Force -Path $AutoDir | Out-Null
   $isMachine = ($Scope -eq 'Machine')
   $hive = if ($isMachine) { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
   $subKey = if ($isMachine) { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
@@ -142,16 +145,30 @@ function Ensure-ShimDirOnPath {
     } catch {
       $current = ''
     }
-    if (Test-PathContainsDir $current $Dir) {
-      Write-Host "Already on $Scope PATH: $Dir"
+    $wantBase = Normalize-PathEntry $BaseDir
+    $wantAuto = Normalize-PathEntry $AutoDir
+    $parts = @($current -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    $alreadyTop = ($parts.Count -ge 2) -and ((Normalize-PathEntry $parts[0]) -eq $wantBase) -and ((Normalize-PathEntry $parts[1]) -eq $wantAuto)
+    if ($alreadyTop) {
+      for ($i = 2; $i -lt $parts.Count; $i++) {
+        $n = Normalize-PathEntry $parts[$i]
+        if ($n -eq $wantBase -or $n -eq $wantAuto) { $alreadyTop = $false; break }
+      }
+    }
+    if ($alreadyTop) {
+      Write-Host "Already at top of $Scope PATH: $BaseDir ; $AutoDir"
       return
     }
-    $entry = Get-PreferredPathEntry $Dir $Scope $kind
-    if ([string]::IsNullOrWhiteSpace($current)) { $newValue = $entry }
-    else { $newValue = $current.TrimEnd(';') + ';' + $entry }
+    $entries = Get-PreferredPathEntries $BaseDir $AutoDir $Scope $kind
+    $rest = @($parts | Where-Object {
+      $n = Normalize-PathEntry $_
+      ($n -ne $wantBase) -and ($n -ne $wantAuto)
+    })
+    $ordered = @($entries[0], $entries[1]) + $rest
+    $newValue = $ordered -join ';'
     $key.SetValue('Path', $newValue, $kind)
     Broadcast-EnvironmentChange
-    Write-Host "Added to $Scope PATH (in-place, no setx): $entry"
+    Write-Host "Placed at top of $Scope PATH (in-place, no setx): $($entries[0]);$($entries[1])"
   } finally {
     $key.Close()
   }
@@ -240,7 +257,7 @@ shim version=1 {
 Write-Utf8NoBomAtomic $manifestPath ($kdl.Replace("`r`n", "`n"))
 
 if (-not $SkipPath -and -not $ShimDir) {
-  Ensure-ShimDirOnPath -Dir $dir -Scope $Scope
+  Ensure-ShimDirsOnPath -BaseDir $dir -AutoDir (Join-Path $dir 'auto') -Scope $Scope
 }
 
 Write-Host "Registered SH-n shim '$Command' -> $absTarget"

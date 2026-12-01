@@ -22,7 +22,7 @@ if [[ -z "$src" ]]; then
   exit 1
 fi
 
-mkdir -p "$PREFIX" "$BIN_DIR" "$BIN_DIR/.osh-shims"
+mkdir -p "$PREFIX" "$BIN_DIR" "$BIN_DIR/auto" "$BIN_DIR/.osh-shims"
 install -m 755 "$src" "$PREFIX/$APP"
 if [[ -f "$(dirname "$src")/LICENSE" ]]; then
   cp "$(dirname "$src")/LICENSE" "$PREFIX/LICENSE"
@@ -57,14 +57,14 @@ echo "Symlink:   $BIN_DIR/$APP"
 
 if [[ "$SKIP_PATH" != "1" ]]; then
   case ":${PATH:}:" in
-    *":$BIN_DIR:"*) echo "PATH already contains: $BIN_DIR" ;;
+    *":$BIN_DIR:$BIN_DIR/auto:"*) echo "PATH already contains: $BIN_DIR:$BIN_DIR/auto" ;;
     *)
       echo ""
-      echo "Add $BIN_DIR to PATH for this shell:"
-      echo "  bash/zsh:  export PATH=\"$BIN_DIR:\$PATH\""
-      echo "  fish:      fish_add_path $BIN_DIR"
-      echo "  nushell:   \$env.PATH = (\$env.PATH | prepend '$BIN_DIR')"
-      echo "  pwsh:      \$env:Path = '$BIN_DIR;' + \$env:Path"
+      echo "Place $BIN_DIR and $BIN_DIR/auto at top of PATH for this shell:"
+      echo "  bash/zsh:  export PATH=\"$BIN_DIR:$BIN_DIR/auto:\$PATH\""
+      echo "  fish:      fish_add_path --prepend \"$BIN_DIR/auto\" \"$BIN_DIR\""
+      echo "  nushell:   \$env.PATH = (\$env.PATH | prepend ['$BIN_DIR' '$BIN_DIR/auto'])"
+      echo "  pwsh:      \$env:Path = '$BIN_DIR;$BIN_DIR/auto;' + \$env:Path"
       ;;
   esac
 fi
