@@ -2,6 +2,10 @@
 
 == 2026-12-12
 
+=== prohelp 0.4.1
+
+* Help comes from prohelp 0.4.1 (DUB `~>0.4.1`): section summaries line up and wrap instead of being cut off, long usage lines wrap with a hanging indent, a docs link that only repeats the repository is hidden, and `?` / `?:i` are not help triggers (use `help`, `-help`, or `-help/i`).
+
 === Help examples follow FreeCLI
 
 * The help examples teach `dubx help` and `dubx help/interact`. Bare `?` and `?:i` are no longer FreeCLI help triggers, and prohelp 0.4 rejects them.
