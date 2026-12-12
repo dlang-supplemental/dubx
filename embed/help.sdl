@@ -10,7 +10,7 @@ command "dubx" {
         content "dubx <verb> [args...]"
 
         example "Show this help" "dubx"
-        example "Progressive help / TUI" "dubx ?"
+        example "Progressive help" "dubx help"
         example "Build with redub/dub" "dubx build"
         example "Register via dub-publish" "dubx publish register --ignore-fork"
         example "Login via publish namespace" "dubx publish login --user NAME --save-credentials"

@@ -1,5 +1,11 @@
 = Changelog
 
+== 2026-12-12
+
+=== Help examples follow FreeCLI
+
+* The help examples teach `dubx help` and `dubx help/interact`. Bare `?` and `?:i` are no longer FreeCLI help triggers, and prohelp 0.4 rejects them.
+
 == 2026-11-15
 
 === README contents list
