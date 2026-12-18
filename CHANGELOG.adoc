@@ -1,5 +1,7 @@
 = Changelog
 
+See also the link:https://dlang-supplemental.github.io/docs/home/changelog/[dlang-supplemental Docs Hub Changelog].
+
 == 0.6.0 (2026-12-18)
 
 * Bare `dubx` now prints a concise FreeCLI welcome screen (exit `0`) instead of exiting `2` on old `prohelp` `?`, while `dubx help`, `dubx --help`, `dubx -h`, and `dubx help/<mode>` render unboxed Help Blocks with UTF-16 Windows console output via `prohelp` `~>0.8.0`.
