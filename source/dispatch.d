@@ -72,9 +72,10 @@ bool redubHandles(string verb)
 
 bool isHelpWord(string t)
 {
-	return t == "?" || t == "help" || t == "--help" || t == "-h" || t == "--?"
-		|| t.startsWith("?:") || t.startsWith("help:") || t.startsWith("--help:")
-		|| t.startsWith("-h:") || t.startsWith("--?:");
+	return t == "help" || t == "--help" || t == "-h" || t == "-help" || t == "--?"
+		|| t.startsWith("help/") || t.startsWith("-help/") || t.startsWith("--help/")
+		|| t.startsWith("help:") || t.startsWith("--help:")
+		|| t.startsWith("-h:") || t.startsWith("-help:") || t.startsWith("--?:");
 }
 
 /// Route `args` (without the program name).
@@ -134,7 +135,7 @@ string unknownHint(string word)
 	s ~= "\n  dubx does not fetch or run a package from a bare name."
 		~ "\n  To run a registry package named '" ~ word ~ "': dubx dub run " ~ word
 		~ "\n  To search the registry: dubx search " ~ word
-		~ "\n  All commands: dubx ?";
+		~ "\n  All commands: dubx help";
 	return s;
 }
 
@@ -158,7 +159,8 @@ unittest
 	foreach (v; ["version", "--version", "-v", "-V"])
 		assert(route([v]).target == Target.version_);
 	assert(route([]).target == Target.help);
-	assert(route(["?"]).target == Target.help);
+	foreach (h; ["help", "--help", "-h", "-help", "help/json"])
+		assert(route([h]).target == Target.help);
 
 	// Aliases and build verbs.
 	assert(route(["login", "--user", "x"]).args == ["login", "--user", "x"]);

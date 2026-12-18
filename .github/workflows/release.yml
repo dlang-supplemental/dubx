@@ -93,7 +93,7 @@ jobs:
 
       - name: Stamp VERSION
         shell: bash
-        run: printf '%s' "${{ needs.meta.outputs.version }}" > VERSION
+        run: printf '%s' "${{ needs.meta.outputs.version }}" | tee VERSION strimport/VERSION > /dev/null
 
       - name: Build
         shell: bash

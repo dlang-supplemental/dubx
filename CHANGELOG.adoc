@@ -1,5 +1,12 @@
 = Changelog
 
+== 0.6.0 (2026-12-18)
+
+* Bare `dubx` now prints a concise FreeCLI welcome screen (exit `0`) instead of exiting `2` on old `prohelp` `?`, while `dubx help`, `dubx --help`, `dubx -h`, and `dubx help/<mode>` render unboxed Help Blocks with UTF-16 Windows console output via `prohelp` `~>0.8.0`.
+* Stamp both `VERSION` and `strimport/VERSION` in release CI so `dubx --version` always reports the released version.
+* Pass `dubx` version and FreeCLI conformance metadata to `InterceptConfig`, and update `help.kdl` + `embed/help.kdl` to pass `prohelp check --strict` with zero warnings.
+* Detail: link:changelog-details/2026-12-18%20-%20welcome-screen-prohelp-0.6.0.adoc[Welcome screen and prohelp 0.8.0].
+
 == 2026-12-12
 
 === prohelp 0.4.1

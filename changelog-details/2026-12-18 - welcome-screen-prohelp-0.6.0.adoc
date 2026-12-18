@@ -1,0 +1,7 @@
+= Welcome screen and prohelp 0.8.0
+
+* Upgrade `prohelp` dependency from `~>0.7.0` to `~>0.8.0`.
+* Switch `dubx` help dispatch from `prohelp.intercept.intercept` with legacy `"?"` arguments to `interceptHelp(args, helpConfig())` using `.withVersion(dubxVersion).withConformance(true)`.
+* Bare `dubx` now prints a concise welcome screen (exit `0`) via `prohelp`'s default `bare "welcome"` mode, while explicit `help`, `--help`, `-h`, `-help`, and `help/<mode>` render full unboxed Help Blocks.
+* Backend passthroughs (`dubx build --help`, `dubx publish --help`, `dubx local -h`) remain untouched.
+* Update `.github/workflows/release.yml` so both root `VERSION` and `strimport/VERSION` are stamped on release tags.

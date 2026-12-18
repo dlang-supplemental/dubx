@@ -17,15 +17,15 @@ private enum embeddedHelpKdl = import("help.kdl");
 
 private InterceptConfig helpConfig()
 {
-	return InterceptConfig.fromContent(embeddedHelpKdl, "help.kdl");
+	return InterceptConfig.fromContent(embeddedHelpKdl, "help.kdl")
+		.withVersion(dubxVersion)
+		.withConformance(true);
 }
 
-private void showHelp(string[] args)
+private int showHelp(string[] args)
 {
-	auto helpArgs = args.dup;
-	if (helpArgs.length < 2)
-		helpArgs ~= "?";
-	prohelp.intercept.intercept(helpArgs, helpConfig());
+	auto res = interceptHelp(args, helpConfig());
+	return res.consumed ? res.exitCode : 0;
 }
 
 int main(string[] args)
@@ -34,13 +34,7 @@ int main(string[] args)
 	final switch (r.target)
 	{
 	case Target.help:
-		if (args.length < 2)
-		{
-			showHelp([args[0], "?"]);
-			return 2;
-		}
-		showHelp(args);
-		return 0;
+		return showHelp(args);
 	case Target.version_:
 		writeln("dubx ", dubxVersion);
 		return 0;
@@ -239,6 +233,6 @@ string findOnPath(string name)
 
 void printHelp()
 {
-	showHelp(["dubx", "?"]);
+	showHelp(["dubx", "help"]);
 }
 

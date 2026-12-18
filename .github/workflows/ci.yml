@@ -21,7 +21,12 @@ jobs:
           compiler: ldc-latest
       - run: dub build --build=release
       - run: |
-          rc=0; ./dubx || rc=$?
-          test "$rc" -eq 2
-          ./dubx "?"
+          ./dubx
+          ./dubx --help
+          ./dubx help topics
+          ./dubx --version
+          if ./dubx --help | grep -q "$(printf '\xe2\x94\x8c')"; then
+            echo "unexpected box frame in dubx --help" >&2
+            exit 1
+          fi
       - run: ./dubx which || true
