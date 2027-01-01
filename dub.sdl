@@ -13,6 +13,9 @@ versions "DubxCli"
 # prohelp comes from code.dlang.org. For local co-development use dub add-local
 # (see README "Testing against a local prohelp"); never a path dependency here.
 dependency "prohelp" version="~>0.9.0"
+dependency "dui" repository="git+https://github.com/dlang-supplemental/dui.git" version="85d22e355e6cb573d0178d89941fbc1efe15c79e"
+dependency "tgc" version="~>0.2.0"
+versions "Tgc_default"
 
 importPaths "source"
 sourcePaths "source"

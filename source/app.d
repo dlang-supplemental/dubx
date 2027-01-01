@@ -28,7 +28,18 @@ private int showHelp(string[] args)
 	return res.consumed ? res.exitCode : 0;
 }
 
+import dui.cli_launch : CliLaunchSpec;
+import dui.window.cli_launch_window : runCliWithLaunchWindow;
+import tgc.gcobj;
+
 int main(string[] args)
+{
+	CliLaunchSpec spec;
+	spec.toolName = "dubx";
+	return runCliWithLaunchWindow(spec, () => runDubx(args));
+}
+
+int runDubx(string[] args)
 {
 	auto r = route(args[1 .. $]);
 	final switch (r.target)
