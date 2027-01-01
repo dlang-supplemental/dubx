@@ -4,6 +4,10 @@ See also the link:https://dlang-supplemental.github.io/docs/home/changelog/[dlan
 
 == 2027-01-01
 
+=== Depend on DUI 0.8.20
+
+* Bumped the DUI pin to `0.8.20` so app borders stay untinted by default.
+
 * Starting `dubx` from a file manager shows a notice window with the command output.
 
 == 0.6.0 (2026-12-18)
